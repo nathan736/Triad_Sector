@@ -21,3 +21,7 @@
 - type: drydockBerthClass
   id: Supercapital
   price: 80000
+
+- type: drydockBerthClass
+  id: Titan
+  price: 104167 # 8000 tiles at the same per-tile rate as the classes below

@@ -14,4 +14,5 @@ public enum ShipSizeClass : byte
     Cruiser,
     Capital,
     Supercapital,
+    Titan,
 }

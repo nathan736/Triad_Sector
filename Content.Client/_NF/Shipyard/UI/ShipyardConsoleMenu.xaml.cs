@@ -740,6 +740,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         _shipOutBlocksPurchase = state.Drydock.DrydockEnabled && state.Drydock.ShipsOut.Count >= _maxShipsOut; // Triad: one civilian ship out per account
         _drydockEnabled = state.Drydock.DrydockEnabled; // Triad: drydock, listings quote the berth
         _drydockBarred = state.Drydock.DrydockOperatorBarred; // Triad
+        _ownBerthClasses = state.Drydock.OwnBerthClasses; // Triad: read by the listing prices below
         PopulateProducts(_lastAvailableProtos, _lastUnavailableProtos, _freeListings, _validId);
 
         var hasListings = _lastAvailableProtos.Count + _lastUnavailableProtos.Count > 0;
@@ -776,7 +777,6 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
         _lastImpounded = state.Drydock.ImpoundedShips;
         _lastBalance = state.Balance;
         _offerMinutes = state.Drydock.TransferOfferMinutes;
-        _ownBerthClasses = state.Drydock.OwnBerthClasses;
         _sinceState = 0f;
         _lastElapsed = -1;
         DrawRetrieveButton(); // Triad

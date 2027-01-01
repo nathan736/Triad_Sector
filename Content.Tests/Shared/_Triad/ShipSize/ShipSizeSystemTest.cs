@@ -27,7 +27,8 @@ public sealed class ShipSizeSystemTest
     [TestCase(1537, ExpectedResult = ShipSizeClass.Capital)]
     [TestCase(3072, ExpectedResult = ShipSizeClass.Capital)]
     [TestCase(3073, ExpectedResult = ShipSizeClass.Supercapital)]
-    [TestCase(5000, ExpectedResult = ShipSizeClass.Supercapital)]
+    [TestCase(6144, ExpectedResult = ShipSizeClass.Supercapital)]
+    [TestCase(6145, ExpectedResult = ShipSizeClass.Titan)]
     public ShipSizeClass TestClassFromTileCount(int tiles)
     {
         return ShipSizeSystem.ClassFromTileCount(tiles, 192);
@@ -38,6 +39,6 @@ public sealed class ShipSizeSystemTest
     {
         var bands = ShipSizeSystem.ClassMaxTiles(256);
 
-        Assert.That(bands.Select(b => b.MaxTiles), Is.EqualTo(new[] { 256, 512, 1024, 2048, 4096 }));
+        Assert.That(bands.Select(b => b.MaxTiles), Is.EqualTo(new[] { 256, 512, 1024, 2048, 4096, 8192 }));
     }
 }

@@ -151,6 +151,7 @@ public enum VesselSize : byte
     Cruiser,
     Capital,
     Supercapital,
+    Titan,
     All = 255, // Should not be used by ships, intended as a placeholder value to represent everything
 }
 

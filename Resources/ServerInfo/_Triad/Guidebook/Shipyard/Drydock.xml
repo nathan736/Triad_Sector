@@ -11,7 +11,7 @@
 		<Box Orientation="Vertical" HorizontalAlignment="Left">
 			[mono][color=#897236]MAX BERTHS     [/color]  7 per bank account[/mono]
 
-			[mono][color=#897236]MAX STORAGE SIZE  [/color]  2400 tiles[/mono]
+			[mono][color=#897236]MAX STORAGE SIZE  [/color]  8000 tiles[/mono]
 		</Box>
 	</Box>
 
@@ -24,10 +24,10 @@
 
     Hull classes:
 
-	[mono]Cutter        up to 96 tiles      $2,500\nCorvette      up to 192 tiles     $5,000\nFrigate       up to 384 tiles    $10,000\nCruiser       up to 768 tiles    $20,000\nCapital       up to 1,536 tiles  $40,000\nSupercapital  above 1,536 tiles  $80,000[/mono]
+	[mono]Cutter        up to 192 tiles     $2,500\nCorvette      up to 384 tiles     $5,000\nFrigate       up to 768 tiles    $10,000\nCruiser       up to 1,536 tiles  $20,000\nCapital       up to 3,072 tiles  $40,000\nSupercapital  up to 6,144 tiles  $80,000\nTitan         above 6,144 tiles $104,167[/mono]
 
 	- Selling an empty berth refunds half its price.
-    - Ships larger than 2400 tiles cannot be stored into a berth.
+    - Ships larger than 8000 tiles cannot be stored into a berth.
     - You can see extra information about your ship with the [bold]Shuttle Statistics[/bold] PDA application.
 
 	[color=#897236][mono]──── [color=lime][bold]STORING[/bold][/color] ─────────────────────────────────────────[/mono][/color]

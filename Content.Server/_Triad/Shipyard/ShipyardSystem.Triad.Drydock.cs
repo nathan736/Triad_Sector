@@ -160,11 +160,37 @@ public sealed partial class ShipyardSystem
             _bank.TrySectorWithdraw(account, tax, LedgerEntryType.StationWithdrawalWorkOrder);
     }
 
-    private Dictionary<string, int> DrydockBerthPrices()
+    /// <summary>Berth price for a character that already owns <paramref name="ownedBerths"/> berths.</summary>
+    private int ScaledDrydockBerthPrice(ShipSizeClass sizeClass, int ownedBerths)
+    {
+        var perOwned = _configManager.GetCVar(TriadCCVars.DrydockBerthCostPerOwnedBerth);
+        return DrydockVesselBerths.ScaledBerthPrice(_prototypeManager, sizeClass, ownedBerths, perOwned);
+    }
+
+    /// <summary>
+    /// What an upgrade costs: the ladder step at this berth count, or the rest of the target's
+    /// current price if the berth was bought for less than that. Granted berths paid nothing and
+    /// only pay the step.
+    /// </summary>
+    private int DrydockUpgradeCost(ShipSizeClass current, ShipSizeClass next, int otherBerths, int pricePaid)
+    {
+        var target = ScaledDrydockBerthPrice(next, otherBerths);
+        var step = target - ScaledDrydockBerthPrice(current, otherBerths);
+        var shortfall = pricePaid > 0 ? target - pricePaid : 0;
+        return Math.Max(0, Math.Max(step, shortfall));
+    }
+
+    /// <summary>Refund fraction, held to 0..1 so a berth can never sell for more than was paid.</summary>
+    private float DrydockBerthRefundRate()
+    {
+        return Math.Clamp(_configManager.GetCVar(TriadCCVars.DrydockBerthRefund), 0f, 1f);
+    }
+
+    private Dictionary<string, int> DrydockBerthPrices(int ownedBerths)
     {
         var prices = new Dictionary<string, int>();
         foreach (var sizeClass in Enum.GetValues<ShipSizeClass>())
-            prices[sizeClass.ToString()] = DrydockBerthPrice(sizeClass);
+            prices[sizeClass.ToString()] = ScaledDrydockBerthPrice(sizeClass, ownedBerths);
         return prices;
     }
 
@@ -559,14 +585,15 @@ public sealed partial class ShipyardSystem
         var captainInfos = new List<DrydockCaptainInfo>();
 
         var now = DateTime.UtcNow;
-        var refund = _configManager.GetCVar(TriadCCVars.DrydockBerthRefund);
+        var refund = DrydockBerthRefundRate();
         foreach (var slot in slots)
         {
             int? upgradePrice = null;
             string? upgradeClass = null;
             if (ShipSizeRules.TryParseClass(slot.Berth.MaxSizeClass, out var current) && ShipSizeRules.NextSizeClass(current) is { } next)
             {
-                upgradePrice = Math.Max(0, DrydockBerthPrice(next) - DrydockBerthPrice(current));
+                var others = Math.Max(0, OwnBerthClasses(slots, slot.Berth.CharacterIndex).Count - 1);
+                upgradePrice = DrydockUpgradeCost(current, next, others, slot.Berth.PricePaid);
                 upgradeClass = next.ToString();
             }
 
@@ -1259,15 +1286,17 @@ public sealed partial class ShipyardSystem
         // The same floor the offer itself applies, so the prompt never promises less than an offer gets.
         var offerMinutes = (int)Math.Ceiling(Math.Max(60, _configManager.GetCVar(TriadCCVars.DrydockTransferOfferSeconds)) / 60.0);
         var enabled = _configManager.GetCVar(TriadCCVars.DrydockEnabled);
-        var prices = DrydockBerthPrices();
 
         if (!TryComp<ShipyardConsoleComponent>(uid, out var console))
-            return DrydockTabState.Empty with { DrydockEnabled = enabled, BerthPrices = prices, TransferOfferMinutes = offerMinutes };
+            return DrydockTabState.Empty with { DrydockEnabled = enabled, BerthPrices = DrydockBerthPrices(0), TransferOfferMinutes = offerMinutes };
 
         var carrier = CarrierRulesFor(uid);
         DrydockViewer? viewer = null;
         if (viewerUid is { } viewerEnt)
             console.DrydockViewers.TryGetValue(viewerEnt, out viewer);
+
+        // Quoted at the viewer's own berth count, so the menu shows what TryBuyBerth charges.
+        var prices = DrydockBerthPrices(viewer?.Tab.OwnBerthClasses.Count ?? 0);
 
         return (viewer?.Tab ?? DrydockTabState.Empty) with
         {
@@ -1931,7 +1960,7 @@ public sealed partial class ShipyardSystem
             return false;
         }
 
-        var refund = (int)(berth.PricePaid * _configManager.GetCVar(TriadCCVars.DrydockBerthRefund));
+        var refund = (int)(berth.PricePaid * DrydockBerthRefundRate());
         if (refund > 0)
         {
             RouteDrydockTaxToAccount(-refund);
@@ -1994,7 +2023,8 @@ public sealed partial class ShipyardSystem
             }
         }
 
-        var delta = Math.Max(0, DrydockBerthPrice(next) - DrydockBerthPrice(current));
+        var others = Math.Max(0, OwnBerthClasses(slots, slot.Berth.CharacterIndex).Count - 1);
+        var delta = DrydockUpgradeCost(current, next, others, slot.Berth.PricePaid);
         if (delta > 0 && !_bank.TryBankWithdraw(player, delta, new MarketRecord { Kind = MarketTransactionKind.DrydockBerth }))
         {
             DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-funds", ("price", BankSystemExtensions.ToSpesoString(delta))));

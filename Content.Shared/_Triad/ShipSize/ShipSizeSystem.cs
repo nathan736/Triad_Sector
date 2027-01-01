@@ -30,6 +30,7 @@ public sealed partial class ShipSizeSystem : EntitySystem
             (ShipSizeClass.Frigate, Scale(cutter, 2)),
             (ShipSizeClass.Cruiser, Scale(cutter, 3)),
             (ShipSizeClass.Capital, Scale(cutter, 4)),
+            (ShipSizeClass.Supercapital, Scale(cutter, 5)),
         };
     }
 
@@ -56,7 +57,7 @@ public sealed partial class ShipSizeSystem : EntitySystem
                 return sizeClass;
         }
 
-        return ShipSizeClass.Supercapital;
+        return ShipSizeClass.Titan;
     }
 
     /// <summary>

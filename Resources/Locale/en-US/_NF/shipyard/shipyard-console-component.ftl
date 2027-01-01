@@ -55,6 +55,7 @@ shipyard-console-category-Frigate = Frigate
 shipyard-console-category-Cruiser = Cruiser
 shipyard-console-category-Capital = Capital
 shipyard-console-category-Supercapital = Supercapital
+shipyard-console-category-Titan = Titan
 
 shipyard-console-class-All = All
 shipyard-console-class-Expedition = Expedition

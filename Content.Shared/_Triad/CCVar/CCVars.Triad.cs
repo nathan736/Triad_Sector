@@ -93,7 +93,7 @@ public sealed class TriadCCVars
     /// Most built tiles a ship can have and still be stored or imported. 0 means no limit.
     /// </summary>
     public static readonly CVarDef<int> DrydockMaxShipTiles =
-        CVarDef.Create("triad.drydock.max_ship_tiles", 4800, CVar.SERVERONLY);
+        CVarDef.Create("triad.drydock.max_ship_tiles", 8000, CVar.SERVERONLY);
 
     /// <summary>
     /// Multiplier applied for each berth the character already owns. The first berth of a class

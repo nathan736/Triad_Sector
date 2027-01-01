@@ -41,8 +41,8 @@ public static class DrydockVesselBerths
         if (perOwned <= 1f)
             return basePrice;
 
-        var scale = (float) Math.Pow(perOwned, Math.Max(0, totalOwnedBerths));
-        return (int) Math.Ceiling(basePrice * scale);
+        var scaled = Math.Ceiling(basePrice * Math.Pow(perOwned, Math.Max(0, totalOwnedBerths)));
+        return (int) Math.Min(scaled, int.MaxValue); // no overflow with an unlimited berth cap
     }
 
     /// <summary>The berth price for a vessel from its table row, false when the vessel has no row.</summary>
