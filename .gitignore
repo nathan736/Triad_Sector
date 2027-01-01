@@ -322,3 +322,4 @@ triad-signing-keys/
 
 # Triad: BenchmarkDotNet drops results in the repo root when Content.Benchmarks runs locally
 BenchmarkDotNet.Artifacts/
+/.serena

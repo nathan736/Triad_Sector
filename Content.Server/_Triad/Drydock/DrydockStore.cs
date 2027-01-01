@@ -1895,15 +1895,15 @@ public sealed partial class DrydockStore
     }
 
     /// <summary>
-    /// Moves a ship to another of the owner's characters. Its berth goes with it, within that
-    /// character's limits.
+    /// Moves a ship to another of the owner's characters. Its berth stays behind, so a berth bought
+    /// at one character's price can't be handed to another: the ship takes a free berth the new
+    /// character already has. A shared berth serves both, so the ship stays in it.
     /// </summary>
     public Task<DrydockBerthResult> TryChangeLocalShipOwner(
         Guid shipGuid,
         Guid ownerUserId,
         int newCharacter,
         int? roundId,
-        DrydockBerthCaps? caps = null,
         CancellationToken ct = default)
     {
         return _db.RunTriadDbCommand(async (db, token) =>
@@ -1912,7 +1912,7 @@ public sealed partial class DrydockStore
 
             var ship = await db.DrydockShip.AsNoTracking()
                 .Where(s => s.ShipGuid == shipGuid)
-                .Select(s => new { s.OwnerUserId, s.State, s.CharacterIndex, s.BerthId, s.CurrentRevision, s.ShipName })
+                .Select(s => new { s.OwnerUserId, s.State, s.CharacterIndex, s.BerthId, s.SizeClass, s.CurrentRevision, s.ShipName })
                 .SingleOrDefaultAsync(token);
 
             if (ship == null || ship.OwnerUserId != ownerUserId)
@@ -1921,16 +1921,35 @@ public sealed partial class DrydockStore
             if (ship.State is not (DrydockShipState.Stored or DrydockShipState.Impounded))
                 return DrydockBerthResult.WrongState;
 
-            var berthMoved = await MoveBerthToCharacter(db, ownerUserId, ship.BerthId, newCharacter, caps, token);
-            if (berthMoved != DrydockBerthResult.Success)
-                return berthMoved;
+            // A ship holding no berth has none to leave; one in a berth the new character can't use
+            // needs one of theirs.
+            var berthId = ship.BerthId;
+            if (berthId is { } held
+                && !await UsableBerths(db, ownerUserId, newCharacter).AnyAsync(b => b.BerthId == held, token))
+            {
+                var (outcome, pick) = await PickFreeBerth(db, ownerUserId, newCharacter, ship.SizeClass, null, token);
+                if (outcome != DrydockBerthResult.Success)
+                    return outcome;
+
+                berthId = pick;
+            }
 
             var now = DateTime.UtcNow;
-            var moved = await db.DrydockShip
-                .Where(s => s.ShipGuid == shipGuid && s.OwnerUserId == ownerUserId && (s.State == DrydockShipState.Stored || s.State == DrydockShipState.Impounded))
-                .ExecuteUpdateAsync(set => set
-                    .SetProperty(s => s.CharacterIndex, newCharacter)
-                    .SetProperty(s => s.UpdatedAt, now), token);
+            int moved;
+            try
+            {
+                moved = await db.DrydockShip
+                    .Where(s => s.ShipGuid == shipGuid && s.OwnerUserId == ownerUserId && (s.State == DrydockShipState.Stored || s.State == DrydockShipState.Impounded))
+                    .ExecuteUpdateAsync(set => set
+                        .SetProperty(s => s.CharacterIndex, newCharacter)
+                        .SetProperty(s => s.BerthId, berthId)
+                        .SetProperty(s => s.LastBerthId, (int?) null)
+                        .SetProperty(s => s.UpdatedAt, now), token);
+            }
+            catch (Exception e) when (IsBerthUniqueViolation(e))
+            {
+                return DrydockBerthResult.Conflict;
+            }
 
             if (moved == 0)
                 return DrydockBerthResult.WrongState;
@@ -1938,7 +1957,7 @@ public sealed partial class DrydockStore
             var oldCharacter = ship.CharacterIndex;
             AddAudit(db, DrydockAuditAction.Transfer, now,
                 shipGuid: shipGuid,
-                berthId: ship.BerthId,
+                berthId: berthId,
                 shipName: ship.ShipName,
                 actorUserId: ownerUserId,
                 subjectUserId: ownerUserId,
@@ -1950,36 +1969,6 @@ public sealed partial class DrydockStore
             await tx.CommitAsync(token);
             return DrydockBerthResult.Success;
         }, ct);
-    }
-
-    /// <summary>
-    /// Moves a ship's berth to its new character, within that character's limits. Shared berths
-    /// stay shared.
-    /// </summary>
-    private static async Task<DrydockBerthResult> MoveBerthToCharacter(
-        ServerDbContext db,
-        Guid ownerUserId,
-        int? berthId,
-        int newCharacter,
-        DrydockBerthCaps? caps,
-        CancellationToken token)
-    {
-        if (berthId is not { } id)
-            return DrydockBerthResult.Success;
-
-        var berth = await db.DrydockBerth.SingleOrDefaultAsync(b => b.BerthId == id && b.OwnerUserId == ownerUserId, token);
-        if (berth?.CharacterIndex == null || berth.CharacterIndex == newCharacter)
-            return DrydockBerthResult.Success;
-
-        if (!ShipSizeRules.TryParseClass(berth.MaxSizeClass, out var sizeClass))
-            return DrydockBerthResult.WrongState;
-
-        var limit = await CheckBerthLimits(db, ownerUserId, newCharacter, caps, sizeClass, null, id, token);
-        if (limit != DrydockBerthResult.Success)
-            return limit;
-
-        berth.CharacterIndex = newCharacter;
-        return DrydockBerthResult.Success;
     }
 
     /// <summary>Pending offers an account has made, keyed by ship.</summary>

@@ -96,7 +96,7 @@ auto_call_time = 340
 
 # Triad: the auto call's countdown, long enough for the 15 and 5 minute round-end warnings to matter.
 [triad.drydock]
-berth_cost_per_owned_berth = 1.25 # each berth already owned multiplies the next price; 1.0 is flat
+berth_cost_per_owned_berth = 1.2 # per size step owned (Cutter 1 ... Titan 7); 1.0 is flat
 
 [triad.round_end]
 countdown_minutes = 30

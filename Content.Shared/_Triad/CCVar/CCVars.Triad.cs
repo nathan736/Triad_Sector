@@ -93,21 +93,21 @@ public sealed class TriadCCVars
     /// Most built tiles a ship can have and still be stored or imported. 0 means no limit.
     /// </summary>
     public static readonly CVarDef<int> DrydockMaxShipTiles =
-        CVarDef.Create("triad.drydock.max_ship_tiles", 8000, CVar.SERVERONLY);
+        CVarDef.Create("triad.drydock.max_ship_tiles", 4000, CVar.SERVERONLY);
 
     /// <summary>
-    /// Multiplier applied for each berth the character already owns. The first berth of a class
-    /// costs its table price, each next one multiplies by this factor. 1.0 disables scaling.
+    /// Multiplier applied for each price step the character already owns: a Cutter berth is one
+    /// step and each class up adds one more. 1.0 disables scaling.
     /// </summary>
     public static readonly CVarDef<float> DrydockBerthCostPerOwnedBerth =
-        CVarDef.Create("triad.drydock.berth_cost_per_owned_berth", 1.0f, CVar.REPLICATED);
+        CVarDef.Create("triad.drydock.berth_cost_per_owned_berth", 1.2f, CVar.REPLICATED);
 
     /// <summary>
     /// Cutter's maximum built-tile count. Each larger class boundary scales by the same factor as
     /// the original class ladder (doubling at each step), so changing this keeps the bands ordered.
     /// </summary>
     public static readonly CVarDef<int> DrydockCutterMaxTiles =
-        CVarDef.Create("triad.drydock.cutter_max_tiles", 192, CVar.REPLICATED);
+        CVarDef.Create("triad.drydock.cutter_max_tiles", 96, CVar.REPLICATED);
 
     /// <summary>Lets imports skip max_ship_tiles. Storing is still capped. This should only be used during legacy importing periods.</summary>
     public static readonly CVarDef<bool> DrydockIgnorePassMaxLimit =

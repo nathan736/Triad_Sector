@@ -1,27 +1,27 @@
 - type: drydockBerthClass
   id: Cutter
-  price: 2500
+  price: 12500
 
 - type: drydockBerthClass
   id: Corvette
-  price: 5000
+  price: 25000
 
 - type: drydockBerthClass
   id: Frigate
-  price: 10000
+  price: 50000
 
 - type: drydockBerthClass
   id: Cruiser
-  price: 20000
+  price: 100000
 
 - type: drydockBerthClass
   id: Capital
-  price: 40000
+  price: 200000
 
 - type: drydockBerthClass
   id: Supercapital
-  price: 80000
+  price: 400000
 
 - type: drydockBerthClass
   id: Titan
-  price: 104167 # 8000 tiles at the same per-tile rate as the classes below
+  price: 520835 # 4000 tiles (80x50) at the same per-tile rate as the classes below
