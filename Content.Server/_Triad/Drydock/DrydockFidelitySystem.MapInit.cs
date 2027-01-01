@@ -168,7 +168,11 @@ public sealed partial class DrydockFidelitySystem
 
         var tree = GridTreeList(grid);
 
-        // Old artifact effects stored this spawner on the artifact; strip it to prevent replay on refire.
+        if (mode == DrydockMapInitMode.Off)
+            return report;
+
+        // Old one-shot artifact effects used MapInit spawners. Strip those before refiring so a
+        // retrieve restores runtime setup without replaying gameplay effects.
         foreach (var uid in tree)
         {
             if (!HasComp<XenoArtifactComponent>(uid) || !RemComp<EntityTableSpawnerComponent>(uid))
@@ -176,9 +180,6 @@ public sealed partial class DrydockFidelitySystem
 
             report.Count(report.ComponentsRemoved, $"{nameof(EntityTableSpawnerComponent)} on {ProtoOf(uid)}");
         }
-
-        if (mode == DrydockMapInitMode.Off)
-            return report;
 
         var before = new Dictionary<EntityUid, MapInitEntitySnapshot>(tree.Count);
 

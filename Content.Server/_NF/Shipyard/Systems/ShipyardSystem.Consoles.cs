@@ -225,7 +225,10 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         }
         else
         {
-            var berthPrice = drydockBarred ? 0 : DrydockPurchaseBerthPrice(vessel, shuttleUid); // Triad: drydock, quote == charge
+            var ownBerthClasses = drydockBarred
+                ? null
+                : ViewerDrydock(component, player).OwnBerthClasses;
+            var berthPrice = drydockBarred ? 0 : DrydockPurchaseBerthPrice(vessel, shuttleUid, ownBerthClasses); // Triad: drydock, quote == charge
 
             if (bank.Balance <= vessel.Price + berthPrice) // Triad: drydock, berth included
             {

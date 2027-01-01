@@ -72,10 +72,10 @@ public sealed class TriadCCVars
 
     /// <summary>
     /// How many berths one character can own. Shared berths and admin grants don't count. 0 or less
-    /// means no limit. Per-class limits are set by maxPerCharacter on drydockBerthClass.
+    /// means no total limit. Optional per-class limits are set by maxPerCharacter on drydockBerthClass.
     /// </summary>
     public static readonly CVarDef<int> DrydockBerthLimit =
-        CVarDef.Create("triad.drydock.berth_limit", 8, CVar.REPLICATED);
+        CVarDef.Create("triad.drydock.berth_limit", 0, CVar.REPLICATED);
 
     /// <summary>
     /// The amount of saved ships a player can have out in space at once. 0 means unlimited.
@@ -93,7 +93,21 @@ public sealed class TriadCCVars
     /// Most built tiles a ship can have and still be stored or imported. 0 means no limit.
     /// </summary>
     public static readonly CVarDef<int> DrydockMaxShipTiles =
-        CVarDef.Create("triad.drydock.max_ship_tiles", 2400, CVar.SERVERONLY);
+        CVarDef.Create("triad.drydock.max_ship_tiles", 4800, CVar.SERVERONLY);
+
+    /// <summary>
+    /// Multiplier applied for each berth the character already owns. The first berth of a class
+    /// costs its table price, each next one multiplies by this factor. 1.0 disables scaling.
+    /// </summary>
+    public static readonly CVarDef<float> DrydockBerthCostPerOwnedBerth =
+        CVarDef.Create("triad.drydock.berth_cost_per_owned_berth", 1.0f, CVar.REPLICATED);
+
+    /// <summary>
+    /// Cutter's maximum built-tile count. Each larger class boundary scales by the same factor as
+    /// the original class ladder (doubling at each step), so changing this keeps the bands ordered.
+    /// </summary>
+    public static readonly CVarDef<int> DrydockCutterMaxTiles =
+        CVarDef.Create("triad.drydock.cutter_max_tiles", 192, CVar.REPLICATED);
 
     /// <summary>Lets imports skip max_ship_tiles. Storing is still capped. This should only be used during legacy importing periods.</summary>
     public static readonly CVarDef<bool> DrydockIgnorePassMaxLimit =

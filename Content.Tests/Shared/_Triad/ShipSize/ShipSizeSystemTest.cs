@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Linq;
 using Content.Shared._Triad.ShipSize;
 using NUnit.Framework;
 
@@ -16,19 +17,27 @@ public sealed class ShipSizeSystemTest
     [Test]
     [TestCase(0, ExpectedResult = ShipSizeClass.Cutter)]
     [TestCase(1, ExpectedResult = ShipSizeClass.Cutter)]
-    [TestCase(96, ExpectedResult = ShipSizeClass.Cutter)]
-    [TestCase(97, ExpectedResult = ShipSizeClass.Corvette)]
-    [TestCase(192, ExpectedResult = ShipSizeClass.Corvette)]
-    [TestCase(193, ExpectedResult = ShipSizeClass.Frigate)]
-    [TestCase(384, ExpectedResult = ShipSizeClass.Frigate)]
-    [TestCase(385, ExpectedResult = ShipSizeClass.Cruiser)]
-    [TestCase(768, ExpectedResult = ShipSizeClass.Cruiser)]
-    [TestCase(769, ExpectedResult = ShipSizeClass.Capital)]
-    [TestCase(1536, ExpectedResult = ShipSizeClass.Capital)]
-    [TestCase(1537, ExpectedResult = ShipSizeClass.Supercapital)]
+    [TestCase(192, ExpectedResult = ShipSizeClass.Cutter)]
+    [TestCase(193, ExpectedResult = ShipSizeClass.Corvette)]
+    [TestCase(384, ExpectedResult = ShipSizeClass.Corvette)]
+    [TestCase(385, ExpectedResult = ShipSizeClass.Frigate)]
+    [TestCase(768, ExpectedResult = ShipSizeClass.Frigate)]
+    [TestCase(769, ExpectedResult = ShipSizeClass.Cruiser)]
+    [TestCase(1536, ExpectedResult = ShipSizeClass.Cruiser)]
+    [TestCase(1537, ExpectedResult = ShipSizeClass.Capital)]
+    [TestCase(3072, ExpectedResult = ShipSizeClass.Capital)]
+    [TestCase(3073, ExpectedResult = ShipSizeClass.Supercapital)]
     [TestCase(5000, ExpectedResult = ShipSizeClass.Supercapital)]
     public ShipSizeClass TestClassFromTileCount(int tiles)
     {
-        return ShipSizeSystem.ClassFromTileCount(tiles);
+        return ShipSizeSystem.ClassFromTileCount(tiles, 192);
+    }
+
+    [Test]
+    public void CutterBoundaryScalesEveryClassBand()
+    {
+        var bands = ShipSizeSystem.ClassMaxTiles(256);
+
+        Assert.That(bands.Select(b => b.MaxTiles), Is.EqualTo(new[] { 256, 512, 1024, 2048, 4096 }));
     }
 }

@@ -510,16 +510,7 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             // berth for (a save-blacklisted faction hull) is shown at its vessel price.
             else
             {
-                var total = prototype!.Price;
-                if (_drydockEnabled
-                    && !_drydockBarred
-                    && !prototype.AddComponents.ContainsKey(_componentFactory.GetComponentName<ShipSavingBlacklistComponent>())
-                    && DrydockVesselBerths.TryGetBerthPrice(_protoManager, prototype.ID, out var berthPrice))
-                {
-                    total += berthPrice;
-                }
-
-                priceText = BankSystemExtensions.ToSpesoString(total);
+                priceText = BankSystemExtensions.ToSpesoString(TotalDrydockVesselPrice(prototype!));
             }
 
             var vesselEntry = new VesselRow
@@ -621,6 +612,29 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Total drydock purchase price for a vessel: its base vessel price plus the berth charge.
+    /// The berth charge is 0 when the drydock is disabled, the character is barred, the vessel is
+    /// save-blacklisted, or the vessel has no drydock class. Otherwise it compounds by the total
+    /// number of berths the character already owns (across all classes).
+    /// </summary>
+    private int TotalDrydockVesselPrice(VesselPrototype prototype)
+    {
+        var total = prototype.Price;
+
+        if (_drydockEnabled
+            && !_drydockBarred
+            && !prototype.AddComponents.ContainsKey(_componentFactory.GetComponentName<ShipSavingBlacklistComponent>())
+            && DrydockVesselBerths.TryGetClass(_protoManager, prototype.ID, out var sizeClass))
+        {
+            var totalOwned = _ownBerthClasses.Count;
+            var perOwned = _cfg.GetCVar(TriadCCVars.DrydockBerthCostPerOwnedBerth);
+            total += DrydockVesselBerths.ScaledBerthPrice(_protoManager, sizeClass, totalOwned, perOwned);
+        }
+
+        return total;
     }
 
     private void TryRetrieve(Guid shipId)

@@ -5,6 +5,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.Shared.EntityTable.EntitySelectors;
+using Content.Shared._Triad.Drydock;
 using Content.Shared.Xenoarchaeology.Artifact;
 using Content.Shared.Xenoarchaeology.Artifact.Components;
 using Robust.Shared.GameObjects;
@@ -166,6 +167,70 @@ public sealed class XenoArtifactResolutionTest
 
         await server.WaitRunTicks(15);
         await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task GrimforgedConstructSpawnsOnActivationNotMapInitRefire()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var testMap = await pair.CreateTestMap();
+        await PlateTestGrid(pair, testMap);
+
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var artifactSystem = entManager.System<SharedXenoArtifactSystem>();
+        EntityUid artifact = default;
+        EntityUid nodeUid = default;
+        var before = 0;
+        var afterActivation = 0;
+        var activated = false;
+
+        await server.WaitPost(() =>
+        {
+            before = CountPrototype(entManager, "MobGrimForged");
+            artifact = entManager.SpawnAtPosition("TriadTestEffectArtifact", testMap.GridCoords);
+            Entity<XenoArtifactComponent> artifactEnt = (artifact, entManager.GetComponent<XenoArtifactComponent>(artifact));
+            Assert.That(artifactSystem.AddNode(artifactEnt, "NFXenoArtifactEffectSpawnGrimforgedConstruct", out var node, dirty: false), Is.True);
+            nodeUid = node!.Value.Owner;
+
+            var coords = entManager.GetComponent<TransformComponent>(artifact).Coordinates;
+            activated = artifactSystem.ActivateNode(artifactEnt, node.Value, null, null, coords, consumeDurability: false);
+        });
+
+        Assert.That(activated, Is.True, "The artifact effect node should activate.");
+        await server.WaitRunTicks(3);
+        await server.WaitAssertion(() =>
+        {
+            afterActivation = CountPrototype(entManager, "MobGrimForged");
+            Assert.That(afterActivation, Is.GreaterThan(before), "Node activation should spawn a Grimforged construct.");
+        });
+
+        var mapInitRefire = entManager.System<MapInitRefireSystem>();
+        await server.WaitPost(() =>
+        {
+            mapInitRefire.Raise(artifact);
+            mapInitRefire.Raise(nodeUid);
+        });
+        await server.WaitRunTicks(3);
+
+        await server.WaitAssertion(() =>
+            Assert.That(CountPrototype(entManager, "MobGrimForged"), Is.EqualTo(afterActivation),
+                "A drydock MapInit refire must not replay artifact gameplay effects."));
+
+        await pair.CleanReturnAsync();
+    }
+
+    private static int CountPrototype(IEntityManager entManager, string prototypeId)
+    {
+        var count = 0;
+        var query = entManager.EntityQueryEnumerator<MetaDataComponent>();
+        while (query.MoveNext(out _, out var metadata))
+        {
+            if (metadata.EntityPrototype?.ID == prototypeId)
+                count++;
+        }
+
+        return count;
     }
 
     /// <summary>

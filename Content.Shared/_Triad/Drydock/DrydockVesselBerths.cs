@@ -29,6 +29,22 @@ public static class DrydockVesselBerths
         return prototypes.TryIndex<DrydockBerthClassPrototype>(sizeClass.ToString(), out var proto) ? proto.Price : 0;
     }
 
+    /// <summary>
+    /// The berth price after applying compound scaling for total berths already owned across ALL classes.
+    /// </summary>
+    public static int ScaledBerthPrice(IPrototypeManager prototypes, ShipSizeClass sizeClass, int totalOwnedBerths, float perOwned)
+    {
+        var basePrice = BerthPrice(prototypes, sizeClass);
+        if (basePrice <= 0)
+            return 0;
+
+        if (perOwned <= 1f)
+            return basePrice;
+
+        var scale = (float) Math.Pow(perOwned, Math.Max(0, totalOwnedBerths));
+        return (int) Math.Ceiling(basePrice * scale);
+    }
+
     /// <summary>The berth price for a vessel from its table row, false when the vessel has no row.</summary>
     public static bool TryGetBerthPrice(IPrototypeManager prototypes, ProtoId<VesselPrototype> vesselId, out int price)
     {

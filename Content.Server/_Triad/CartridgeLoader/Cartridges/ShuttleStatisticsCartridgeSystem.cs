@@ -103,7 +103,7 @@ public sealed class ShuttleStatisticsCartridgeSystem : EntitySystem
 
             active.Add(new ShuttleStatisticsActiveShip(
                 TryComp<ShuttleDeedComponent>(grid, out var deed) ? ShipyardSystem.GetFullName(deed) : Name(grid),
-                ShipSizeSystem.ClassFromTileCount(tiles).ToString(),
+                _shipSize.GetClassFromTileCount(tiles).ToString(),
                 tiles,
                 (int)Math.Round(bounds.Width / map.TileSize),
                 (int)Math.Round(bounds.Height / map.TileSize),

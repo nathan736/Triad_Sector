@@ -93,10 +93,13 @@ public sealed partial class ShipyardSystem
     }
 
     /// <summary>
-    /// Berth price added to a ship purchase. 0 with the drydock off or for ships that can't be
-    /// saved.
+    /// Berth price added on top of a ship's vessel price at purchase time. The first berth a
+    /// character owns costs the table price; each additional berth multiplies the previous
+    /// charge by <c>triad.drydock.berth_cost_per_owned_berth</c> (default 1.0 = flat).
+    /// Returns 0 when the drydock is disabled, the vessel is save-blacklisted, or no class
+    /// can be determined for the hull.
     /// </summary>
-    internal int DrydockPurchaseBerthPrice(VesselPrototype vessel, EntityUid grid)
+    internal int DrydockPurchaseBerthPrice(VesselPrototype vessel, EntityUid grid, IEnumerable<string>? ownBerthClasses = null)
     {
         if (!_configManager.GetCVar(TriadCCVars.DrydockEnabled))
             return 0;
@@ -104,7 +107,13 @@ public sealed partial class ShipyardSystem
         if (vessel.AddComponents.ContainsKey(Factory.GetComponentName<ShipSavingBlacklistComponent>()))
             return 0;
 
-        return TryGetPurchaseBerthClass(vessel.ID, grid, out var sizeClass) ? DrydockBerthPrice(sizeClass) : 0;
+        if (!TryGetPurchaseBerthClass(vessel.ID, grid, out var sizeClass))
+            return 0;
+
+        var totalOwned = ownBerthClasses?.Count() ?? 0;
+        var perOwned = _configManager.GetCVar(TriadCCVars.DrydockBerthCostPerOwnedBerth);
+
+        return DrydockVesselBerths.ScaledBerthPrice(_prototypeManager, sizeClass, totalOwned, perOwned);
     }
 
     internal bool RefuseFullBerthClass(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, VesselPrototype vessel, EntityUid grid)
@@ -216,7 +225,9 @@ public sealed partial class ShipyardSystem
         }
 
         var owner = ownership.OwnerUserId.UserId;
-        var price = DrydockBerthPrice(sizeClass);
+        var totalOwned = slots.Count(slot => slot.Berth.CharacterIndex == preferences.SelectedCharacterIndex);
+        var perOwned = _configManager.GetCVar(TriadCCVars.DrydockBerthCostPerOwnedBerth);
+        var price = DrydockVesselBerths.ScaledBerthPrice(_prototypeManager, sizeClass, totalOwned, perOwned);
 
         var paid = 0;
         var kind = DrydockBerthKind.Granted;
@@ -1826,19 +1837,21 @@ public sealed partial class ShipyardSystem
             return false;
         }
 
-        var price = DrydockBerthPrice(sizeClass);
-        if (price <= 0)
-        {
-            DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-buy-berth-not-for-sale"));
-            return false;
-        }
-
         var owner = actor.PlayerSession.UserId.UserId;
         var character = _drydock.CharacterOf(player);
         var caps = DrydockCaps();
         var slots = await _drydockStore.GetBerths(owner);
         if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
             return false;
+
+        var totalOwned = OwnBerthClasses(slots, character).Count;
+        var perOwned = _configManager.GetCVar(TriadCCVars.DrydockBerthCostPerOwnedBerth);
+        var price = DrydockVesselBerths.ScaledBerthPrice(_prototypeManager, sizeClass, totalOwned, perOwned);
+        if (price <= 0)
+        {
+            DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-buy-berth-not-for-sale"));
+            return false;
+        }
 
         var hit = DrydockBerthLimits.Check(caps, OwnBerthClasses(slots, character), sizeClass);
         if (hit != DrydockBerthLimitHit.None)
