@@ -110,10 +110,10 @@ public sealed partial class ShipyardSystem
         if (!TryGetPurchaseBerthClass(vessel.ID, grid, out var sizeClass))
             return 0;
 
-        var totalOwned = ownBerthClasses?.Count() ?? 0;
+        var ownedSteps = DrydockVesselBerths.OwnedSteps(ownBerthClasses ?? Enumerable.Empty<string>());
         var perOwned = _configManager.GetCVar(TriadCCVars.DrydockBerthCostPerOwnedBerth);
 
-        return DrydockVesselBerths.ScaledBerthPrice(_prototypeManager, sizeClass, totalOwned, perOwned);
+        return DrydockVesselBerths.ScaledBerthPrice(_prototypeManager, sizeClass, ownedSteps, perOwned);
     }
 
     internal bool RefuseFullBerthClass(EntityUid uid, ShipyardConsoleComponent component, EntityUid player, VesselPrototype vessel, EntityUid grid)
@@ -160,11 +160,11 @@ public sealed partial class ShipyardSystem
             _bank.TrySectorWithdraw(account, tax, LedgerEntryType.StationWithdrawalWorkOrder);
     }
 
-    /// <summary>Berth price for a character that already owns <paramref name="ownedBerths"/> berths.</summary>
-    private int ScaledDrydockBerthPrice(ShipSizeClass sizeClass, int ownedBerths)
+    /// <summary>Berth price for a character whose berths add up to <paramref name="ownedSteps"/>.</summary>
+    private int ScaledDrydockBerthPrice(ShipSizeClass sizeClass, int ownedSteps)
     {
         var perOwned = _configManager.GetCVar(TriadCCVars.DrydockBerthCostPerOwnedBerth);
-        return DrydockVesselBerths.ScaledBerthPrice(_prototypeManager, sizeClass, ownedBerths, perOwned);
+        return DrydockVesselBerths.ScaledBerthPrice(_prototypeManager, sizeClass, ownedSteps, perOwned);
     }
 
     /// <summary>
@@ -172,10 +172,14 @@ public sealed partial class ShipyardSystem
     /// current price if the berth was bought for less than that. Granted berths paid nothing and
     /// only pay the step.
     /// </summary>
-    private int DrydockUpgradeCost(ShipSizeClass current, ShipSizeClass next, int otherBerths, int pricePaid)
+    private int DrydockUpgradeCost(ShipSizeClass current, ShipSizeClass next, int otherSteps, int pricePaid)
     {
-        var target = ScaledDrydockBerthPrice(next, otherBerths);
-        var step = target - ScaledDrydockBerthPrice(current, otherBerths);
+        var target = ScaledDrydockBerthPrice(next, otherSteps);
+        // At the overflow cap the difference would read as zero; never give that away.
+        if (target == int.MaxValue)
+            return target - Math.Max(0, pricePaid);
+
+        var step = target - ScaledDrydockBerthPrice(current, otherSteps);
         var shortfall = pricePaid > 0 ? target - pricePaid : 0;
         return Math.Max(0, Math.Max(step, shortfall));
     }
@@ -186,11 +190,11 @@ public sealed partial class ShipyardSystem
         return Math.Clamp(_configManager.GetCVar(TriadCCVars.DrydockBerthRefund), 0f, 1f);
     }
 
-    private Dictionary<string, int> DrydockBerthPrices(int ownedBerths)
+    private Dictionary<string, int> DrydockBerthPrices(int ownedSteps)
     {
         var prices = new Dictionary<string, int>();
         foreach (var sizeClass in Enum.GetValues<ShipSizeClass>())
-            prices[sizeClass.ToString()] = ScaledDrydockBerthPrice(sizeClass, ownedBerths);
+            prices[sizeClass.ToString()] = ScaledDrydockBerthPrice(sizeClass, ownedSteps);
         return prices;
     }
 
@@ -251,9 +255,9 @@ public sealed partial class ShipyardSystem
         }
 
         var owner = ownership.OwnerUserId.UserId;
-        var totalOwned = slots.Count(slot => slot.Berth.CharacterIndex == preferences.SelectedCharacterIndex);
+        var ownedSteps = DrydockVesselBerths.OwnedSteps(OwnBerthClasses(slots, preferences.SelectedCharacterIndex));
         var perOwned = _configManager.GetCVar(TriadCCVars.DrydockBerthCostPerOwnedBerth);
-        var price = DrydockVesselBerths.ScaledBerthPrice(_prototypeManager, sizeClass, totalOwned, perOwned);
+        var price = DrydockVesselBerths.ScaledBerthPrice(_prototypeManager, sizeClass, ownedSteps, perOwned);
 
         var paid = 0;
         var kind = DrydockBerthKind.Granted;
@@ -592,7 +596,8 @@ public sealed partial class ShipyardSystem
             string? upgradeClass = null;
             if (ShipSizeRules.TryParseClass(slot.Berth.MaxSizeClass, out var current) && ShipSizeRules.NextSizeClass(current) is { } next)
             {
-                var others = Math.Max(0, OwnBerthClasses(slots, slot.Berth.CharacterIndex).Count - 1);
+                var owned = DrydockVesselBerths.OwnedSteps(OwnBerthClasses(slots, slot.Berth.CharacterIndex));
+                var others = Math.Max(0, owned - ((int) current + 1));
                 upgradePrice = DrydockUpgradeCost(current, next, others, slot.Berth.PricePaid);
                 upgradeClass = next.ToString();
             }
@@ -1295,8 +1300,8 @@ public sealed partial class ShipyardSystem
         if (viewerUid is { } viewerEnt)
             console.DrydockViewers.TryGetValue(viewerEnt, out viewer);
 
-        // Quoted at the viewer's own berth count, so the menu shows what TryBuyBerth charges.
-        var prices = DrydockBerthPrices(viewer?.Tab.OwnBerthClasses.Count ?? 0);
+        // Quoted at the viewer's own berth steps, so the menu shows what TryBuyBerth charges.
+        var prices = DrydockBerthPrices(DrydockVesselBerths.OwnedSteps(viewer?.Tab.OwnBerthClasses ?? new()));
 
         return (viewer?.Tab ?? DrydockTabState.Empty) with
         {
@@ -1873,9 +1878,9 @@ public sealed partial class ShipyardSystem
         if (TerminatingOrDeleted(uid) || TerminatingOrDeleted(player))
             return false;
 
-        var totalOwned = OwnBerthClasses(slots, character).Count;
+        var ownedSteps = DrydockVesselBerths.OwnedSteps(OwnBerthClasses(slots, character));
         var perOwned = _configManager.GetCVar(TriadCCVars.DrydockBerthCostPerOwnedBerth);
-        var price = DrydockVesselBerths.ScaledBerthPrice(_prototypeManager, sizeClass, totalOwned, perOwned);
+        var price = DrydockVesselBerths.ScaledBerthPrice(_prototypeManager, sizeClass, ownedSteps, perOwned);
         if (price <= 0)
         {
             DenyWithReason(player, uid, component, DrydockError(verb, "drydock-error-buy-berth-not-for-sale"));
@@ -2023,7 +2028,8 @@ public sealed partial class ShipyardSystem
             }
         }
 
-        var others = Math.Max(0, OwnBerthClasses(slots, slot.Berth.CharacterIndex).Count - 1);
+        var owned = DrydockVesselBerths.OwnedSteps(OwnBerthClasses(slots, slot.Berth.CharacterIndex));
+        var others = Math.Max(0, owned - ((int) current + 1));
         var delta = DrydockUpgradeCost(current, next, others, slot.Berth.PricePaid);
         if (delta > 0 && !_bank.TryBankWithdraw(player, delta, new MarketRecord { Kind = MarketTransactionKind.DrydockBerth }))
         {

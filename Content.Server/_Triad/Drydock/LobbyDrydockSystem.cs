@@ -24,7 +24,6 @@ public sealed partial class LobbyDrydockSystem : EntitySystem
     [Dependency] private DrydockStore _drydockStore = default!;
     [Dependency] private DrydockSystem _drydock = default!;
     [Dependency] private IServerPreferencesManager _prefs = default!;
-    [Dependency] private IPrototypeManager _prototypes = default!;
 
     private const string DeleteReason = "Deleted by player";
 
@@ -130,18 +129,12 @@ public sealed partial class LobbyDrydockSystem : EntitySystem
         if (header.State != DrydockShipState.Stored && header.State != DrydockShipState.Impounded)
             return;
 
-        var limit = _configManager.GetCVar(TriadCCVars.DrydockBerthLimit);
-        var caps = DrydockBerthLimits.Caps(_prototypes, limit);
-        var result = await _drydockStore.TryChangeLocalShipOwner(shipId, owner, ev.Character, _gameTicker.RoundIdOrNull, caps);
+        var result = await _drydockStore.TryChangeLocalShipOwner(shipId, owner, ev.Character, _gameTicker.RoundIdOrNull);
 
         if (result == DrydockBerthResult.Success)
             await ProcessBerthInfoRequest(player); // Re-send berth info data to the player
-        else if (result is DrydockBerthResult.BerthLimit or DrydockBerthResult.BerthClassLimit)
-        {
-            _chat.DispatchServerMessage(player, Loc.GetString(result == DrydockBerthResult.BerthLimit
-                ? "drydock-lobby-transfer-berth-limit"
-                : "drydock-lobby-transfer-berth-class-limit", ("limit", limit)));
-        }
+        else if (result is DrydockBerthResult.NoBerth or DrydockBerthResult.BerthTooSmall)
+            _chat.DispatchServerMessage(player, Loc.GetString("drydock-lobby-transfer-no-berth"));
     }
 
     internal async Task<(bool success, string shipName)> TryDeleteStoredShip(ICommonSession player, Guid shipId)

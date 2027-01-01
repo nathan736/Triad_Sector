@@ -10,6 +10,12 @@ namespace Content.Shared._Triad.Drydock;
 /// </summary>
 public static class DrydockVesselBerths
 {
+    /// <summary>
+    /// Most a Titan berth can cost after scaling. Smaller classes cap at the same multiple of their
+    /// base price, so the ladder keeps its order and upgrades still cost the difference.
+    /// </summary>
+    public const int TitanPriceCap = 50_000_000;
+
     /// <summary>The vessel's berth class from the table, false when it has no row.</summary>
     public static bool TryGetClass(IPrototypeManager prototypes, ProtoId<VesselPrototype> vesselId, out ShipSizeClass sizeClass)
     {
@@ -30,19 +36,37 @@ public static class DrydockVesselBerths
     }
 
     /// <summary>
-    /// The berth price after applying compound scaling for total berths already owned across ALL classes.
+    /// Price steps a character's berths add up to: Cutter 1, Corvette 2, and so on up the ladder.
+    /// An upgrade therefore raises later prices just as buying the larger berth would.
     /// </summary>
-    public static int ScaledBerthPrice(IPrototypeManager prototypes, ShipSizeClass sizeClass, int totalOwnedBerths, float perOwned)
+    public static int OwnedSteps(IEnumerable<string> ownedClasses)
+    {
+        var steps = 0;
+        foreach (var text in ownedClasses)
+        {
+            if (ShipSizeRules.TryParseClass(text, out var owned))
+                steps += (int) owned + 1;
+        }
+
+        return steps;
+    }
+
+    /// <summary>
+    /// The berth price after applying compound scaling for the price steps already owned.
+    /// </summary>
+    public static int ScaledBerthPrice(IPrototypeManager prototypes, ShipSizeClass sizeClass, int ownedSteps, float perStep)
     {
         var basePrice = BerthPrice(prototypes, sizeClass);
         if (basePrice <= 0)
             return 0;
 
-        if (perOwned <= 1f)
+        if (perStep <= 1f)
             return basePrice;
 
-        var scaled = Math.Ceiling(basePrice * Math.Pow(perOwned, Math.Max(0, totalOwnedBerths)));
-        return (int) Math.Min(scaled, int.MaxValue); // no overflow with an unlimited berth cap
+        var scaled = Math.Ceiling(basePrice * Math.Pow(perStep, Math.Max(0, ownedSteps)));
+        var titanBase = BerthPrice(prototypes, ShipSizeClass.Titan);
+        var cap = titanBase > 0 ? Math.Floor((double) TitanPriceCap * basePrice / titanBase) : int.MaxValue;
+        return (int) Math.Min(scaled, Math.Clamp(cap, basePrice, int.MaxValue));
     }
 
     /// <summary>The berth price for a vessel from its table row, false when the vessel has no row.</summary>

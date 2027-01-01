@@ -617,8 +617,8 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
     /// <summary>
     /// Total drydock purchase price for a vessel: its base vessel price plus the berth charge.
     /// The berth charge is 0 when the drydock is disabled, the character is barred, the vessel is
-    /// save-blacklisted, or the vessel has no drydock class. Otherwise it compounds by the total
-    /// number of berths the character already owns (across all classes).
+    /// save-blacklisted, or the vessel has no drydock class. Otherwise it compounds by the price
+    /// steps of the berths the character already owns.
     /// </summary>
     private int TotalDrydockVesselPrice(VesselPrototype prototype)
     {
@@ -629,9 +629,9 @@ public sealed partial class ShipyardConsoleMenu : FancyWindow
             && !prototype.AddComponents.ContainsKey(_componentFactory.GetComponentName<ShipSavingBlacklistComponent>())
             && DrydockVesselBerths.TryGetClass(_protoManager, prototype.ID, out var sizeClass))
         {
-            var totalOwned = _ownBerthClasses.Count;
+            var ownedSteps = DrydockVesselBerths.OwnedSteps(_ownBerthClasses);
             var perOwned = _cfg.GetCVar(TriadCCVars.DrydockBerthCostPerOwnedBerth);
-            total += DrydockVesselBerths.ScaledBerthPrice(_protoManager, sizeClass, totalOwned, perOwned);
+            total += DrydockVesselBerths.ScaledBerthPrice(_protoManager, sizeClass, ownedSteps, perOwned);
         }
 
         return total;

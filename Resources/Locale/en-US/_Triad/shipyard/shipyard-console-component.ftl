@@ -219,5 +219,4 @@ shipyard-console-exporting = Exporting...
 shipyard-console-export-done = Ship exported.
 shipyard-console-export-failed = Export failed.
 
-drydock-lobby-transfer-berth-limit = That character reaches the maximum berth limit of {$limit}!
-drydock-lobby-transfer-berth-class-limit = That character already owns the maximum berths of that size class.
+drydock-lobby-transfer-no-berth = That character has no free berth large enough for this ship.
